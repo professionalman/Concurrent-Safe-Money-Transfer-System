@@ -5,6 +5,7 @@ import (
 	"payment-service/internal/dto/request"
 	"payment-service/internal/dto/response"
 	"payment-service/internal/logs"
+	"payment-service/internal/money"
 	"payment-service/internal/repositories"
 	"payment-service/internal/services"
 )
@@ -27,9 +28,9 @@ func (s *transferService) GetBalance(account string) (*response.BalanceResponse,
 	}
 	// Locking here for consistent read.
 	user.Mu.Lock()
-	balance := user.Balance
+	balanceInPaise := user.BalanceInPaise
 	user.Mu.Unlock()
-	return &response.BalanceResponse{AccountNo: user.AccountNumber, Balance: balance}, nil
+	return &response.BalanceResponse{AccountNo: user.AccountNumber, Balance: money.FormatPaiseToRupees(balanceInPaise)}, nil
 }
 
 func (s *transferService) Transfer(req request.TransferRequest) (*response.TransferResponse, error) {
@@ -41,11 +42,11 @@ func (s *transferService) Transfer(req request.TransferRequest) (*response.Trans
 		return nil, errors.New("cannot transfer to the same user")
 	}
 
-	if req.Amount <= 0 {
+	if req.AmountInPaise <= 0 {
 		return nil, errors.New("amount must be positive")
 	}
 
-	logs.GetLogger().Infof("Initiating transfer of %.2f from %s to %s", req.Amount, req.From, req.To)
+	logs.GetLogger().Infof("Initiating transfer of %d paise (%s) from %s to %s", req.AmountInPaise, money.FormatPaiseToRupees(req.AmountInPaise), req.From, req.To)
 
 	fromUser, err := s.repo.GetUser(req.From)
 	if err != nil {
@@ -57,7 +58,7 @@ func (s *transferService) Transfer(req request.TransferRequest) (*response.Trans
 		return nil, err
 	}
 
-	// Lock users in intrinsic order to avoid deadlocks
+	// Lock users in intrinsic order to avoid deadlocks.
 	if req.From < req.To {
 		fromUser.Mu.Lock()
 		toUser.Mu.Lock()
@@ -68,20 +69,20 @@ func (s *transferService) Transfer(req request.TransferRequest) (*response.Trans
 	defer fromUser.Mu.Unlock()
 	defer toUser.Mu.Unlock()
 
-	if fromUser.Balance < req.Amount {
+	if fromUser.BalanceInPaise < req.AmountInPaise {
 		return nil, errors.New("insufficient funds")
 	}
 
-	err = s.repo.DecrementUserBalance(req.From, req.Amount)
+	err = s.repo.DecrementUserBalance(req.From, req.AmountInPaise)
 	if err != nil {
 		return nil, err
 	}
-	err = s.repo.IncrementUserBalance(req.To, req.Amount)
+	err = s.repo.IncrementUserBalance(req.To, req.AmountInPaise)
 	if err != nil {
 		return nil, err
 	}
 
-	logs.GetLogger().Infof("Transfer successful: %.2f from %s to %s", req.Amount, req.From, req.To)
+	logs.GetLogger().Infof("Transfer successful: %d paise (%s) from %s to %s", req.AmountInPaise, money.FormatPaiseToRupees(req.AmountInPaise), req.From, req.To)
 
 	return &response.TransferResponse{Message: "transfer successful"}, nil
 }

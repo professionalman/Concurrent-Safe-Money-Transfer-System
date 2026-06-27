@@ -35,17 +35,17 @@ func (m *MockIUserRepository) EXPECT() *MockIUserRepositoryMockRecorder {
 }
 
 // DecrementUserBalance mocks base method.
-func (m *MockIUserRepository) DecrementUserBalance(account string, amount float64) error {
+func (m *MockIUserRepository) DecrementUserBalance(account string, amountInPaise int64) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DecrementUserBalance", account, amount)
+	ret := m.ctrl.Call(m, "DecrementUserBalance", account, amountInPaise)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // DecrementUserBalance indicates an expected call of DecrementUserBalance.
-func (mr *MockIUserRepositoryMockRecorder) DecrementUserBalance(account, amount interface{}) *gomock.Call {
+func (mr *MockIUserRepositoryMockRecorder) DecrementUserBalance(account, amountInPaise interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DecrementUserBalance", reflect.TypeOf((*MockIUserRepository)(nil).DecrementUserBalance), account, amount)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DecrementUserBalance", reflect.TypeOf((*MockIUserRepository)(nil).DecrementUserBalance), account, amountInPaise)
 }
 
 // GetAllUsers mocks base method.
@@ -77,16 +77,31 @@ func (mr *MockIUserRepositoryMockRecorder) GetUser(account interface{}) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUser", reflect.TypeOf((*MockIUserRepository)(nil).GetUser), account)
 }
 
-// IncrementUserBalance mocks base method.
-func (m *MockIUserRepository) IncrementUserBalance(account string, amount float64) error {
+// GetUserByID mocks base method.
+func (m *MockIUserRepository) GetUserByID(userID string) (*models.User, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "IncrementUserBalance", account, amount)
+	ret := m.ctrl.Call(m, "GetUserByID", userID)
+	ret0, _ := ret[0].(*models.User)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetUserByID indicates an expected call of GetUserByID.
+func (mr *MockIUserRepositoryMockRecorder) GetUserByID(userID interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUserByID", reflect.TypeOf((*MockIUserRepository)(nil).GetUserByID), userID)
+}
+
+// IncrementUserBalance mocks base method.
+func (m *MockIUserRepository) IncrementUserBalance(account string, amountInPaise int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IncrementUserBalance", account, amountInPaise)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // IncrementUserBalance indicates an expected call of IncrementUserBalance.
-func (mr *MockIUserRepositoryMockRecorder) IncrementUserBalance(account, amount interface{}) *gomock.Call {
+func (mr *MockIUserRepositoryMockRecorder) IncrementUserBalance(account, amountInPaise interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IncrementUserBalance", reflect.TypeOf((*MockIUserRepository)(nil).IncrementUserBalance), account, amount)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IncrementUserBalance", reflect.TypeOf((*MockIUserRepository)(nil).IncrementUserBalance), account, amountInPaise)
 }

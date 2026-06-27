@@ -1,5 +1,5 @@
 {
   "from": "URN1001",
   "to": "URN1002",
-  "amount": 1.0
+  "amount_in_paise": 100
 }

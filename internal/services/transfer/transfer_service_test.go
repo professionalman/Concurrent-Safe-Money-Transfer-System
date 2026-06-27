@@ -32,10 +32,10 @@ func TestTransferService_Transfer(t *testing.T) {
 	}{
 		{
 			desc: "Successful transfer",
-			req:  request.TransferRequest{From: "URN1001", To: "URN1002", Amount: 200.0},
+			req:  request.TransferRequest{From: "URN1001", To: "URN1002", AmountInPaise: 20000},
 			mockUsers: map[string]*models.User{
-				"URN1001": {UserID: "U1", AccountNumber: "URN1001", Balance: 1000.0},
-				"URN1002": {UserID: "U2", AccountNumber: "URN1002", Balance: 500.0},
+				"URN1001": {UserID: "U1", AccountNumber: "URN1001", BalanceInPaise: 100000},
+				"URN1002": {UserID: "U2", AccountNumber: "URN1002", BalanceInPaise: 50000},
 			},
 			mockGetUserErrors: map[string]error{},
 			wantResp:          &response.TransferResponse{Message: "transfer successful"},
@@ -43,22 +43,22 @@ func TestTransferService_Transfer(t *testing.T) {
 		},
 		{
 			desc:     "Empty 'From' account error",
-			req:      request.TransferRequest{From: "", To: "URN1002", Amount: 100.0},
+			req:      request.TransferRequest{From: "", To: "URN1002", AmountInPaise: 10000},
 			wantResp: nil,
 			wantErr:  errors.New("from and to account numbers cannot be empty"),
 		},
 		{
 			desc:     "Empty 'To' account error",
-			req:      request.TransferRequest{From: "URN1001", To: "", Amount: 100.0},
+			req:      request.TransferRequest{From: "URN1001", To: "", AmountInPaise: 10000},
 			wantResp: nil,
 			wantErr:  errors.New("from and to account numbers cannot be empty"),
 		},
 		{
 			desc: "Another successful transfer (reverse accounts)",
-			req:  request.TransferRequest{From: "URN1002", To: "URN1001", Amount: 200.0},
+			req:  request.TransferRequest{From: "URN1002", To: "URN1001", AmountInPaise: 20000},
 			mockUsers: map[string]*models.User{
-				"URN1001": {UserID: "U1", AccountNumber: "URN1001", Balance: 500.0},
-				"URN1002": {UserID: "U2", AccountNumber: "URN1002", Balance: 1000.0},
+				"URN1001": {UserID: "U1", AccountNumber: "URN1001", BalanceInPaise: 50000},
+				"URN1002": {UserID: "U2", AccountNumber: "URN1002", BalanceInPaise: 100000},
 			},
 			mockGetUserErrors: map[string]error{},
 			wantResp:          &response.TransferResponse{Message: "transfer successful"},
@@ -66,22 +66,22 @@ func TestTransferService_Transfer(t *testing.T) {
 		},
 		{
 			desc:     "Self transfer error",
-			req:      request.TransferRequest{From: "URN1001", To: "URN1001", Amount: 100.0},
+			req:      request.TransferRequest{From: "URN1001", To: "URN1001", AmountInPaise: 10000},
 			wantResp: nil,
 			wantErr:  errors.New("cannot transfer to the same user"),
 		},
 		{
 			desc:     "Negative amount error",
-			req:      request.TransferRequest{From: "URN1001", To: "URN1002", Amount: -50.0},
+			req:      request.TransferRequest{From: "URN1001", To: "URN1002", AmountInPaise: -5000},
 			wantResp: nil,
 			wantErr:  errors.New("amount must be positive"),
 		},
 		{
 			desc: "Insufficient funds",
-			req:  request.TransferRequest{From: "URN1001", To: "URN1002", Amount: 2000.0},
+			req:  request.TransferRequest{From: "URN1001", To: "URN1002", AmountInPaise: 200000},
 			mockUsers: map[string]*models.User{
-				"URN1001": {UserID: "U1", AccountNumber: "URN1001", Balance: 100.0},
-				"URN1002": {UserID: "U2", AccountNumber: "URN1002", Balance: 500.0},
+				"URN1001": {UserID: "U1", AccountNumber: "URN1001", BalanceInPaise: 10000},
+				"URN1002": {UserID: "U2", AccountNumber: "URN1002", BalanceInPaise: 50000},
 			},
 			mockGetUserErrors: map[string]error{},
 			wantResp:          nil,
@@ -89,16 +89,16 @@ func TestTransferService_Transfer(t *testing.T) {
 		},
 		{
 			desc:              "Sender account not found",
-			req:               request.TransferRequest{From: "URN9999", To: "URN1002", Amount: 200.0},
+			req:               request.TransferRequest{From: "URN9999", To: "URN1002", AmountInPaise: 20000},
 			mockGetUserErrors: map[string]error{"URN9999": errors.New("user not found")},
 			wantResp:          nil,
 			wantErr:           errors.New("user not found"),
 		},
 		{
 			desc: "Receiver account not found",
-			req:  request.TransferRequest{From: "URN1001", To: "URN9999", Amount: 200.0},
+			req:  request.TransferRequest{From: "URN1001", To: "URN9999", AmountInPaise: 20000},
 			mockUsers: map[string]*models.User{
-				"URN1001": {UserID: "U1", AccountNumber: "URN1001", Balance: 1000.0},
+				"URN1001": {UserID: "U1", AccountNumber: "URN1001", BalanceInPaise: 100000},
 			},
 			mockGetUserErrors: map[string]error{"URN1001": nil, "URN9999": errors.New("user not found")},
 			wantResp:          nil,
@@ -117,8 +117,8 @@ func TestTransferService_Transfer(t *testing.T) {
 		}
 
 		if tc.wantErr == nil {
-			mockRepo.EXPECT().DecrementUserBalance(tc.req.From, tc.req.Amount).Return(nil).AnyTimes()
-			mockRepo.EXPECT().IncrementUserBalance(tc.req.To, tc.req.Amount).Return(nil).AnyTimes()
+			mockRepo.EXPECT().DecrementUserBalance(tc.req.From, tc.req.AmountInPaise).Return(nil).AnyTimes()
+			mockRepo.EXPECT().IncrementUserBalance(tc.req.To, tc.req.AmountInPaise).Return(nil).AnyTimes()
 		}
 
 		resp, err := svc.Transfer(tc.req)
@@ -148,9 +148,9 @@ func TestTransferService_GetBalance(t *testing.T) {
 		{
 			desc:     "Successful balance fetch",
 			account:  "URN1001",
-			mockUser: &models.User{UserID: "U1", AccountNumber: "URN1001", Balance: 1000.0},
+			mockUser: &models.User{UserID: "U1", AccountNumber: "URN1001", BalanceInPaise: 100000},
 			mockErr:  nil,
-			wantResp: &response.BalanceResponse{AccountNo: "URN1001", Balance: 1000.0},
+			wantResp: &response.BalanceResponse{AccountNo: "URN1001", Balance: "1000.00"},
 			wantErr:  nil,
 		},
 		{
@@ -180,8 +180,6 @@ func TestTransferService_GetBalance(t *testing.T) {
 }
 
 func TestTransferService_Transfer_BalanceUpdateErrors(t *testing.T) {
-	mockRepo, svc := setupMockTransferService(t)
-
 	testCases := []struct {
 		desc              string
 		req               request.TransferRequest
@@ -194,10 +192,10 @@ func TestTransferService_Transfer_BalanceUpdateErrors(t *testing.T) {
 	}{
 		{
 			desc: "Error from DecrementUserBalance",
-			req:  request.TransferRequest{From: "URN1001", To: "URN1002", Amount: 200.0},
+			req:  request.TransferRequest{From: "URN1001", To: "URN1002", AmountInPaise: 20000},
 			mockUsers: map[string]*models.User{
-				"URN1001": {UserID: "U1", AccountNumber: "URN1001", Balance: 1000.0},
-				"URN1002": {UserID: "U2", AccountNumber: "URN1002", Balance: 500.0},
+				"URN1001": {UserID: "U1", AccountNumber: "URN1001", BalanceInPaise: 100000},
+				"URN1002": {UserID: "U2", AccountNumber: "URN1002", BalanceInPaise: 50000},
 			},
 			mockGetUserErrors: map[string]error{"URN1001": nil, "URN1002": nil},
 			mockDecError:      errors.New("failed to debit account"),
@@ -207,10 +205,10 @@ func TestTransferService_Transfer_BalanceUpdateErrors(t *testing.T) {
 		},
 		{
 			desc: "Error from IncrementUserBalance",
-			req:  request.TransferRequest{From: "URN1001", To: "URN1002", Amount: 200.0},
+			req:  request.TransferRequest{From: "URN1001", To: "URN1002", AmountInPaise: 20000},
 			mockUsers: map[string]*models.User{
-				"URN1001": {UserID: "U1", AccountNumber: "URN1001", Balance: 1000.0},
-				"URN1002": {UserID: "U2", AccountNumber: "URN1002", Balance: 500.0},
+				"URN1001": {UserID: "U1", AccountNumber: "URN1001", BalanceInPaise: 100000},
+				"URN1002": {UserID: "U2", AccountNumber: "URN1002", BalanceInPaise: 50000},
 			},
 			mockGetUserErrors: map[string]error{"URN1001": nil, "URN1002": nil},
 			mockDecError:      nil,
@@ -221,13 +219,13 @@ func TestTransferService_Transfer_BalanceUpdateErrors(t *testing.T) {
 	}
 
 	for i, tc := range testCases {
+		mockRepo, svc := setupMockTransferService(t)
 		mockRepo.EXPECT().GetUser(tc.req.From).Return(tc.mockUsers[tc.req.From], tc.mockGetUserErrors[tc.req.From]).AnyTimes()
 		mockRepo.EXPECT().GetUser(tc.req.To).Return(tc.mockUsers[tc.req.To], tc.mockGetUserErrors[tc.req.To]).AnyTimes()
 
-		// Expect calls to DecrementUserBalance and IncrementUserBalance, with forced errors
-		mockRepo.EXPECT().DecrementUserBalance(tc.req.From, tc.req.Amount).Return(tc.mockDecError)
+		mockRepo.EXPECT().DecrementUserBalance(tc.req.From, tc.req.AmountInPaise).Return(tc.mockDecError)
 		if tc.mockDecError == nil {
-			mockRepo.EXPECT().IncrementUserBalance(tc.req.To, tc.req.Amount).Return(tc.mockIncError)
+			mockRepo.EXPECT().IncrementUserBalance(tc.req.To, tc.req.AmountInPaise).Return(tc.mockIncError)
 		}
 
 		resp, err := svc.Transfer(tc.req)

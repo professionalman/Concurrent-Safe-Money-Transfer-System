@@ -29,6 +29,15 @@ func (r *userRepo) GetUser(account string) (*models.User, error) {
 	return user, nil
 }
 
+func (r *userRepo) GetUserByID(userID string) (*models.User, error) {
+	for _, user := range r.users {
+		if user.UserID == userID {
+			return user, nil
+		}
+	}
+	return nil, errors.New("user not found")
+}
+
 func (r *userRepo) GetAllUsers() []*models.User {
 	var list []*models.User
 	for _, u := range r.users {
@@ -37,25 +46,25 @@ func (r *userRepo) GetAllUsers() []*models.User {
 	return list
 }
 
-func (r *userRepo) DecrementUserBalance(account string, amount float64) error {
+func (r *userRepo) DecrementUserBalance(account string, amountInPaise int64) error {
 	user, exists := r.users[account]
 	if !exists {
 		return errors.New("user not found")
 	}
 	// Caller must lock the user.
-	if user.Balance < amount {
+	if user.BalanceInPaise < amountInPaise {
 		return errors.New("insufficient funds")
 	}
-	user.Balance -= amount
+	user.BalanceInPaise -= amountInPaise
 	return nil
 }
 
-func (r *userRepo) IncrementUserBalance(account string, amount float64) error {
+func (r *userRepo) IncrementUserBalance(account string, amountInPaise int64) error {
 	user, exists := r.users[account]
 	if !exists {
 		return errors.New("user not found")
 	}
 	// Caller must lock the user.
-	user.Balance += amount
+	user.BalanceInPaise += amountInPaise
 	return nil
 }

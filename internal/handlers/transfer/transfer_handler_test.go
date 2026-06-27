@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"payment-service/internal/dto/request"
+	"payment-service/internal/middleware/auth"
 	"testing"
 
 	"payment-service/internal/dto/response"
@@ -23,6 +24,11 @@ func setupHandlerTest(t *testing.T) (*services.MockITransferService, *TransferHa
 	mockSvc := services.NewMockITransferService(ctrl)
 	handler := New(mockSvc)
 	router := gin.Default()
+	router.Use(func(c *gin.Context) {
+		c.Set(auth.AuthenticatedUserIDKey, "U1")
+		c.Set(auth.AuthenticatedAccountNumberKey, "URN1001")
+		c.Next()
+	})
 	router.GET("/balance", handler.GetBalance)
 	router.POST("/transfer", handler.PostTransfer)
 	return mockSvc, handler, router
@@ -42,22 +48,22 @@ func TestHandler_GetBalance_TableDriven(t *testing.T) {
 			desc:         "Valid account returns balance",
 			account:      "URN1001",
 			expectedCode: http.StatusOK,
-			mockResp:     &response.BalanceResponse{AccountNo: "URN1001", Balance: 1000.0},
+			mockResp:     &response.BalanceResponse{AccountNo: "URN1001", Balance: "1000.00"},
 			mockErr:      nil,
 		},
 		{
 			desc:         "Invalid account returns error",
-			account:      "URN9999",
+			account:      "URN1001",
 			expectedCode: http.StatusNotFound,
 			mockResp:     nil,
 			mockErr:      errors.New("user not found"),
 		},
 		{
 			desc:         "Missing account parameter => 400",
-			account:      "", // No query param provided
+			account:      "",
 			expectedCode: http.StatusBadRequest,
 			mockResp:     nil,
-			mockErr:      nil, // no service call
+			mockErr:      nil,
 		},
 	}
 
@@ -96,6 +102,16 @@ func TestHandler_GetBalance_TableDriven(t *testing.T) {
 	}
 }
 
+func TestHandler_GetBalance_ForbiddenForDifferentAccount(t *testing.T) {
+	_, _, router := setupHandlerTest(t)
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", "/balance?account=URN1002", nil)
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
 func TestHandler_PostTransfer_TableDriven(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -108,14 +124,14 @@ func TestHandler_PostTransfer_TableDriven(t *testing.T) {
 	}{
 		{
 			desc:         "Successful transfer",
-			reqBody:      `{"from":"URN1001","to":"URN1002","amount":100}`,
+			reqBody:      `{"from":"URN1001","to":"URN1002","amount_in_paise":10000}`,
 			expectedCode: http.StatusOK,
 			mockResp:     &response.TransferResponse{Message: "transfer successful"},
 			mockErr:      nil,
 		},
 		{
 			desc:         "Service returns an error (insufficient funds)",
-			reqBody:      `{"from":"URN1001","to":"URN1002","amount":5000}`,
+			reqBody:      `{"from":"URN1001","to":"URN1002","amount_in_paise":500000}`,
 			expectedCode: http.StatusBadRequest,
 			mockResp:     nil,
 			mockErr:      errors.New("insufficient funds"),
@@ -123,6 +139,13 @@ func TestHandler_PostTransfer_TableDriven(t *testing.T) {
 		{
 			desc:         "Invalid JSON payload",
 			reqBody:      `INVALID_JSON`,
+			expectedCode: http.StatusBadRequest,
+			mockResp:     nil,
+			mockErr:      nil,
+		},
+		{
+			desc:         "Missing amount_in_paise",
+			reqBody:      `{"from":"URN1001","to":"URN1002"}`,
 			expectedCode: http.StatusBadRequest,
 			mockResp:     nil,
 			mockErr:      nil,
@@ -137,13 +160,11 @@ func TestHandler_PostTransfer_TableDriven(t *testing.T) {
 		assert.NoError(t, err, "[%d] %s", i, tc.desc)
 		req.Header.Set("Content-Type", "application/json")
 
-		// Decide if we set a mock expectation
 		var validReq request.TransferRequest
 		jsonErr := json.Unmarshal([]byte(tc.reqBody), &validReq)
-		isValidJSON := (jsonErr == nil)
-		hasRequiredFields := (validReq.From != "" && validReq.To != "" && validReq.Amount > 0)
+		isValidJSON := jsonErr == nil
+		hasRequiredFields := validReq.From != "" && validReq.To != "" && validReq.AmountInPaise > 0
 
-		// Only mock if valid fields exist
 		if isValidJSON && hasRequiredFields {
 			mockSvc.EXPECT().
 				Transfer(validReq).
@@ -154,7 +175,6 @@ func TestHandler_PostTransfer_TableDriven(t *testing.T) {
 		router.ServeHTTP(w, req)
 		assert.Equal(t, tc.expectedCode, w.Code, "[%d] %s", i, tc.desc)
 
-		// Check response
 		if tc.expectedCode == http.StatusOK {
 			var resp response.TransferResponse
 			err = json.Unmarshal(w.Body.Bytes(), &resp)
@@ -168,4 +188,15 @@ func TestHandler_PostTransfer_TableDriven(t *testing.T) {
 			assert.True(t, exists, "[%d] %s", i, tc.desc)
 		}
 	}
+}
+
+func TestHandler_PostTransfer_ForbiddenForDifferentFromAccount(t *testing.T) {
+	_, _, router := setupHandlerTest(t)
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/transfer", bytes.NewBuffer([]byte(`{"from":"URN1002","to":"URN1001","amount_in_paise":100}`)))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusForbidden, w.Code)
 }
